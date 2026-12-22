@@ -154,5 +154,6 @@ sequenceDiagram
         end
     end
 
-    Ruta-->>Web: Respuesta HTML (text/html; charset=utf-8)
+    Ruta-->>Web: Devuelve la página HTML
     Web-->>Usuario: Anuncia el estado accesible y muestra el resultado
+```
