@@ -98,3 +98,52 @@ classDiagram
     BuscarAutorPage --> OIDC_Vulnerable : invoca validación y consulta
     OIDC_VulnerableTests ..> OIDC_Vulnerable : verifica seguridad SQLi
 ```
+sequenceDiagram
+    actor Usuario
+    participant Web as Interfaz Web
+    participant Ruta as HTTP / Program.vb
+    participant Pagina as BuscarAutorPage
+    participant Validacion as Integer.TryParse
+    participant OIDC as OIDC_Vulnerable
+    participant SQL as SQL Server
+
+    Usuario->>Ruta: GET /
+    Ruta->>Pagina: RenderizarHtml()
+    Pagina-->>Web: HTML del formulario
+    Web-->>Usuario: Muestra pantalla de búsqueda
+
+    Usuario->>Web: Introduce el ID y envía
+    Web->>Web: Valida type=number, min=1 y required
+    Web->>Web: Deshabilita el botón para evitar envíos duplicados
+    Web->>Ruta: POST /buscar-autor (idAutor)
+    Ruta->>Pagina: BuscarAutorSeguro(idAutor)
+    Pagina->>Validacion: Integer.TryParse(idAutor)
+
+    alt ID inválido o menor que 1
+        Validacion-->>Pagina: Rechazado
+        Pagina-->>Ruta: HTML con mensaje de validación amigable
+    else ID válido
+        Validacion-->>Pagina: ID entero válido
+        Pagina->>OIDC: BuscarAutorInseguro(ID)
+        OIDC->>OIDC: Integer.TryParse(ID)
+        OIDC->>SQL: Ejecuta dbo.VE5_BuscarAutorPorId<br/>con @Id tipado como INT
+        Note over OIDC,SQL: CommandType.StoredProcedure; conexión y comando en Using
+
+        alt Autor encontrado
+            SQL-->>OIDC: Autor
+            OIDC-->>Pagina: Nombre del autor
+            Pagina->>Pagina: Codifica el texto para HTML
+            Pagina-->>Ruta: HTML con mensaje de éxito
+        else Sin resultado o autor NULL
+            SQL-->>OIDC: Sin resultado
+            OIDC-->>Pagina: Nothing
+            Pagina-->>Ruta: HTML con mensaje de no encontrado
+        else Error SQL
+            SQL-->>OIDC: SqlException
+            OIDC-->>Pagina: Mensaje genérico de consulta fallida
+            Pagina-->>Ruta: HTML sin detalles técnicos
+        end
+    end
+
+    Ruta-->>Web: Respuesta HTML
+    Web-->>Usuario: Muestra el resultado o mensaje de estado accesible
