@@ -98,7 +98,10 @@ classDiagram
     BuscarAutorPage --> OIDC_Vulnerable : invoca validación y consulta
     OIDC_VulnerableTests ..> OIDC_Vulnerable : verifica seguridad SQLi
 ```
-# Diagrma de Secuencia
+
+### Diagrama de Secuencia: Búsqueda Segura de Autor
+
+```mermaid
 sequenceDiagram
     actor Usuario
     participant Web as Interfaz Web
@@ -111,40 +114,45 @@ sequenceDiagram
     Usuario->>Ruta: GET /
     Ruta->>Pagina: RenderizarHtml()
     Pagina-->>Web: HTML del formulario
-    Web-->>Usuario: Muestra pantalla de búsqueda
+    Web-->>Usuario: Presenta el formulario accesible
 
-    Usuario->>Web: Introduce el ID y envía
+    Usuario->>Web: Ingresa el ID y envía el formulario
     Web->>Web: Valida type=number, min=1 y required
     Web->>Web: Deshabilita el botón para evitar envíos duplicados
     Web->>Ruta: POST /buscar-autor (idAutor)
     Ruta->>Pagina: BuscarAutorSeguro(idAutor)
-    Pagina->>Validacion: Integer.TryParse(idAutor)
+    Pagina->>Validacion: Integer.TryParse(idAutor, ...)
 
     alt ID inválido o menor que 1
-        Validacion-->>Pagina: Rechazado
-        Pagina-->>Ruta: HTML con mensaje de validación amigable
+        Validacion-->>Pagina: Fallo de conversión o ID no positivo
+        Pagina->>Pagina: Prepara mensaje de validación
+        Pagina-->>Ruta: Renderiza HTML con estado de advertencia
     else ID válido
-        Validacion-->>Pagina: ID entero válido
-        Pagina->>OIDC: BuscarAutorInseguro(ID)
-        OIDC->>OIDC: Integer.TryParse(ID)
-        OIDC->>SQL: Ejecuta dbo.VE5_BuscarAutorPorId<br/>con @Id tipado como INT
-        Note over OIDC,SQL: CommandType.StoredProcedure; conexión y comando en Using
+        Validacion-->>Pagina: ID entero positivo
+        Pagina->>OIDC: BuscarAutorInseguro(ID convertido a texto)
+        OIDC->>Validacion: Integer.TryParse(idComentario, ...)
+        Validacion-->>OIDC: ID entero
+        OIDC->>SQL: Ejecuta dbo.VE5_BuscarAutorPorId(@Id INT)
+        Note over OIDC,SQL: CommandType.StoredProcedure; SqlConnection y SqlCommand se liberan con Using
 
         alt Autor encontrado
-            SQL-->>OIDC: Autor
+            SQL-->>OIDC: Valor Autor
             OIDC-->>Pagina: Nombre del autor
-            Pagina->>Pagina: Codifica el texto para HTML
-            Pagina-->>Ruta: HTML con mensaje de éxito
-        else Sin resultado o autor NULL
+            Pagina->>Pagina: Codifica el mensaje con HtmlEncode
+            Pagina-->>Ruta: Renderiza HTML con estado de éxito
+        else No existe el ID o Autor es NULL
             SQL-->>OIDC: Sin resultado
             OIDC-->>Pagina: Nothing
-            Pagina-->>Ruta: HTML con mensaje de no encontrado
-        else Error SQL
+            Pagina->>Pagina: Prepara mensaje amigable de no encontrado
+            Pagina-->>Ruta: Renderiza HTML con estado de advertencia
+        else Error de SQL
             SQL-->>OIDC: SqlException
-            OIDC-->>Pagina: Mensaje genérico de consulta fallida
-            Pagina-->>Ruta: HTML sin detalles técnicos
+            OIDC->>OIDC: Devuelve mensaje genérico sin detalles técnicos
+            OIDC-->>Pagina: Mensaje de consulta fallida
+            Pagina->>Pagina: Codifica el mensaje con HtmlEncode
+            Pagina-->>Ruta: Renderiza HTML con estado de error
         end
     end
 
-    Ruta-->>Web: Respuesta HTML
-    Web-->>Usuario: Muestra el resultado o mensaje de estado accesible
+    Ruta-->>Web: Respuesta HTML (text/html; charset=utf-8)
+    Web-->>Usuario: Anuncia el estado accesible y muestra el resultado
