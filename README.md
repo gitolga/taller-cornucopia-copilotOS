@@ -132,8 +132,8 @@ sequenceDiagram
         Pagina->>OIDC: BuscarAutorInseguro(ID convertido a texto)
         OIDC->>Validacion: Integer.TryParse(idComentario, ...)
         Validacion-->>OIDC: ID entero
-        OIDC->>SQL: Ejecuta dbo.VE5_BuscarAutorPorId(@Id INT)
-        Note over OIDC,SQL: CommandType.StoredProcedure; SqlConnection y SqlCommand se liberan con Using
+        OIDC->>SQL: Ejecuta dbo.VE5_BuscarAutorPorId con @Id tipado como INT
+        Note over OIDC,SQL: Ejecuta un procedimiento almacenado con parametro entero
 
         alt Autor encontrado
             SQL-->>OIDC: Valor Autor
