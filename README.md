@@ -98,6 +98,7 @@ classDiagram
     BuscarAutorPage --> OIDC_Vulnerable : invoca validación y consulta
     OIDC_VulnerableTests ..> OIDC_Vulnerable : verifica seguridad SQLi
 ```
+# Diagrma de Secuencia
 sequenceDiagram
     actor Usuario
     participant Web as Interfaz Web
